@@ -1,0 +1,9 @@
+
+V27
+- Tutti i popup info usano una X in alto a destra
+- Hamburger nascosto quando un modal è aperto
+- Overlay blur mantenuto
+- Focus card centrata meglio su schermi larghi
+- Tooltip heatmap compatto con giorno, data e pomodori
+- Heatmap con intensità migliorata
+- Forecast collassabile migliorato

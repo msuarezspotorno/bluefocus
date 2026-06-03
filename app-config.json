@@ -1,0 +1,22 @@
+{
+  "appName": "BlueFocus",
+  "version": "33.0.0",
+  "releaseChannel": "local-pwa",
+  "features": {
+    "supabase": false,
+    "friendsOnline": false,
+    "localStorage": true,
+    "pwaInstall": true,
+    "winTheDay": true,
+    "momentum": true,
+    "focusForecast": true
+  },
+  "theme": {
+    "accent": "blue",
+    "glow": true,
+    "rounded": true
+  },
+  "pomodoroRules": {
+    "fiftyMinutesCountsAsTwo": true
+  }
+}

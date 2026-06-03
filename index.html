@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlueFocus — Pomodori Studio</title>
+  <meta name="theme-color" content="#070f1c" />
+  <meta name="description" content="BlueFocus Pomodori Studio: timer, progetti, Win The Day, analytics e focus tracking." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="blue-tomato" aria-label="Logo blu">
+          <svg viewBox="0 0 64 64" role="img" aria-hidden="true">
+            <defs>
+              <radialGradient id="tomatoCore" cx="35%" cy="28%" r="70%">
+                <stop offset="0" stop-color="#dff7ff"/>
+                <stop offset=".22" stop-color="#63d8ff"/>
+                <stop offset=".58" stop-color="#1687ee"/>
+                <stop offset="1" stop-color="#0b2d78"/>
+              </radialGradient>
+              <linearGradient id="leafGlow" x1="12" y1="7" x2="50" y2="28">
+                <stop stop-color="#e8fbff"/>
+                <stop offset=".42" stop-color="#83e6ff"/>
+                <stop offset="1" stop-color="#1aa8ff"/>
+              </linearGradient>
+              <filter id="premiumGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="2.2" result="blur"/>
+                <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.12 0 0 0 0 0.72 0 0 0 0 1 0 0 0 .85 0" result="glow"/>
+                <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <path class="leaf" filter="url(#premiumGlow)" d="M32 16c-2-7 4-12 8-6 2-6 10-5 10 1 0 4-5 5-9 7 6-1 12 2 13 7-8 2-14 0-19-4-5 4-12 5-20 2 2-5 9-7 15-5-5-3-9-5-8-9 4-2 8 0 10 7Z"/>
+            <path class="tomato" filter="url(#premiumGlow)" d="M32 17c13.8 0 24 9.6 24 22.2C56 52.5 45.4 61 32 61S8 52.5 8 39.2C8 26.6 18.2 17 32 17Z"/>
+            <path class="inner-glow" d="M16 37c1.5-9.5 9.2-16 19.5-16 8 0 14.5 4 17 10.5-3.7-4.2-9.8-6.8-17.3-6.8-10.4 0-17.4 5.2-19.2 12.3Z"/>
+            <path class="shine" d="M19 31c2.2-5.8 7.8-9.3 14.8-9.3 2.8 0 3.1 4.4.2 4.6-5.4.3-9 2.8-11 7.2-.9 2.1-4.9.3-4-2.5Z"/>
+            <circle class="spark" cx="45" cy="35" r="2.2"/>
+          </svg>
+        </div>
+        <div><h1>BlueFocus</h1><p>App v33</p></div>
+      </div>
+      <nav class="nav">
+        <button class="nav-item active" data-page="today">Oggi</button>
+        <button class="nav-item" data-page="focus">Focus</button>
+        <button class="nav-item" data-page="projects">Progetti</button>
+        <button class="nav-item" data-page="analytics">Analytics</button>
+        <button class="nav-item" data-page="history">Cronologia</button>
+        <button class="nav-item" data-page="friends">Friends</button>
+        <button class="nav-item" data-page="challenges">Sfide</button>
+        <button class="nav-item" data-page="achievements">Achievement</button>
+      </nav>
+      <div class="side-card">
+        <span class="muted">Obiettivo oggi</span>
+        <strong><span id="sideDone">0</span>/<span id="sideGoal">8</span> pomodori</strong>
+        <div class="mini-bar"><span id="sideGoalBar"></span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="hamburgerBtn" class="hamburger-btn" aria-label="Apri menu">☰</button>
+        <div><p class="eyebrow" id="todayLabel">Oggi</p><h2 id="pageTitle">Oggi</h2></div>
+        <div class="top-stats">
+          <span>🔥 <b id="streakTop">No streak</b> <button class="tiny-info" id="streakInfoTop">i</button></span>
+          <span>⭐ Lv <b id="levelTop">1</b> <button class="tiny-info" id="xpInfoTop">i</button></span>
+          <span>🏆 #<b id="rankTop">1</b> <button class="tiny-info" id="rankInfoTop">i</button></span>
+        </div>
+      </header>
+
+      <section id="page-today" class="page active">
+        <div class="today-grid">
+          <div class="card today-hero">
+            <p class="eyebrow">Dashboard giornaliera</p>
+            <h3>Oggi</h3>
+            <div class="today-goal-row"><span>Obiettivo pomodori</span><b><span id="todayPageDone">0</span>/<span id="todayPageGoal">8</span></b></div>
+            <div class="big-bar"><span id="todayPageGoalBar"></span></div>
+            <div class="today-primary-grid">
+              <div><span>Progetto attivo</span><b id="todayActiveProject">Nessun progetto</b></div>
+              <div><span>Task attiva</span><b id="todayActiveTask">Studio libero</b></div>
+              <div class="today-emphasis"><span>Momentum</span><b id="todayMomentum">0%</b></div>
+              <div><span>Orario di fine</span><b id="todayEndTime">--:--</b></div>
+              <div><span>Tempo rimanente oggi</span><b id="todayTimeRemaining">0h 00m</b></div>
+              <div><span>Focus Score</span><b id="todayFocusScore">0/100</b></div>
+            </div>
+          </div>
+          <div class="card today-next-card">
+            <div class="card-head"><h3>Prossimo step</h3><span class="muted">meno decisioni, più focus</span></div>
+            <div id="todayNextSteps" class="next-step-list"></div>
+          </div>
+          <div class="card today-advice-card">
+            <div class="card-head"><h3>Consiglio di oggi</h3><button class="tiny-info" id="todayForecastInfoBtn">i</button></div>
+            <div id="todayForecastAdvice" class="forecast-advice"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-focus" class="page">
+        <div class="focus-grid">
+          <div class="card hero-card">
+            <div class="active-context">
+              <div><span class="muted">Progetto attivo</span><b id="homeProject">Nessun progetto</b></div>
+              <div><span class="muted">Task attiva</span><b id="homeTask">Studio libero</b></div>
+            </div>
+            <div class="timer-ring">
+              <svg viewBox="0 0 220 220">
+                <circle class="ring-bg" cx="110" cy="110" r="96" />
+                <circle class="ring-progress" id="ringProgress" cx="110" cy="110" r="96" />
+              </svg>
+              <div class="ring-content">
+                <div class="phase" id="phaseLabel">FOCUS</div>
+                <div class="time" id="timeLeft">25:00</div>
+                <div class="task-name" id="activeTaskLabel">Studio libero</div>
+                <div class="subject-name" id="activeSubjectLabel">Scegli progetto e task</div>
+              </div>
+            </div>
+            <div id="focusNextSteps" class="next-step-list focus-next-steps"></div>
+            <div class="timer-controls">
+              <button class="primary" id="startPauseBtn">Start</button>
+              <button id="resetBtn">Reset</button>
+              <button id="skipBtn">Skip</button>
+              <button id="libraryBtn">Biblioteca</button>
+              <button id="softSkipBtn" class="skip-next-btn" title="Salta al prossimo step senza salvare né contare nulla">→</button>
+            </div>
+            <div class="timer-settings">
+              <label>Preset <select id="presetSelect"><option value="25">25/5</option><option value="50">50/10</option><option value="custom">Custom</option></select></label>
+              <label>Focus <input id="focusMinutes" type="number" min="1" value="25"></label>
+              <label>Pausa <input id="breakMinutes" type="number" min="1" value="5"></label>
+              <label class="toggle-setting"><input id="autoStartToggle" type="checkbox"> Auto-start prossimo timer</label>
+              <div class="double-pomodoro-note">50 min = 2 pomodori</div>
+              <button class="manual-session-inline" id="manualSessionBtn">Aggiungi sessione</button>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card daily-card">
+              <div class="card-head"><h3>WIN THE DAY</h3><button id="manageMvpBtn">Modifica missione</button></div>
+              <div class="goal-row"><span>Pomodori</span><b><span id="todayPomodoros">0</span>/<span id="dailyGoal">8</span> <button class="step" id="goalUp">▲</button><button class="step" id="goalDown">▼</button></b></div>
+              <div class="big-bar"><span id="dailyGoalBar"></span></div>
+              <div class="mvp-list" id="mvpList"></div>
+              <p id="mvpStatus" class="muted">Chiudi la giornata un pomodoro alla volta.</p>
+            </div>
+            <div class="card compact-stats">
+              <div><span>Focus oggi</span><strong id="todayHours">0h 00m</strong></div>
+              <div><span>Focus Score</span><strong id="focusScoreHome">0/100</strong></div>
+              <div><span>Momentum</span><strong id="momentumHome">0%</strong></div>
+              <div><span>Sessione del giorno</span><strong id="bestSessionHome">-</strong></div>
+            </div>
+            <div class="card forecast-card forecast-collapsed" id="forecastCard">
+              <div class="card-head forecast-toggle" id="forecastToggle">
+                <h3>Focus Forecast</h3>
+                <div class="card-actions"><button class="tiny-info" id="forecastInfoBtn">i</button><button class="small-btn" id="forecastExpandBtn">Apri</button></div>
+              </div>
+              <div class="forecast-body" id="forecastBody">
+                <p class="muted">Le fasce in cui probabilmente rendi meglio, calcolate dal Momentum.</p>
+                <div id="focusForecast" class="forecast-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-projects" class="page">
+        <div class="card project-create-card"><h3>Nuovo progetto</h3><form id="projectForm" class="form-grid inline-form"><input id="projectName" placeholder="Diritto Privato, Programmazione..." required><input id="projectDate" type="date"><input id="projectPomodoros" type="number" min="1" value="80" placeholder="Pomodori totali"><button class="primary">Aggiungi progetto</button></form></div>
+        <div class="section-title projects-title-row"><div><h3>I tuoi progetti</h3><p class="muted">Apri un progetto alla volta: la lista resta pulita, i dettagli compaiono in un pannello separato sotto.</p></div><div id="activeProjectBox" class="active-work-compact">Nessun progetto attivo</div></div>
+        <div class="projects-split-layout">
+          <div id="projectList" class="project-list projects-list-pane"></div>
+          <div id="projectDetailHost" class="projects-detail-pane"><div class="card project-empty-detail"><h3>Apri un progetto</h3><p class="muted">Seleziona “Tasks” su un progetto per vedere dashboard e task qui, senza mischiare la lista.</p></div></div>
+        </div>
+        <div id="projectTaskPanel" class="project-task-zone hidden-panel legacy-task-panel">
+          <div class="section-title"><h3 id="taskPanelTitle">Tasks del progetto</h3><p class="muted">Aggiungi, apri o correggi i pomodori delle task senza mischiarle con la lista progetti.</p></div>
+          <div class="two-col">
+            <div class="card"><h3>Nuova task</h3><form id="taskForm" class="form-grid"><input id="taskTitle" placeholder="Titolo task" required><select id="taskProject" required></select><input id="taskPomodoros" type="number" min="1" value="4"><select id="taskPriority"><option>Alta</option><option>Media</option><option>Bassa</option></select><input id="taskDeadline" type="date"><textarea id="taskNotes" placeholder="Note"></textarea><button class="primary">Aggiungi task</button></form></div>
+            <div class="card"><h3>Predizione task</h3><div id="taskPrediction" class="prediction">Seleziona una task per vedere quando finisci.</div></div>
+          </div>
+          <div id="taskList" class="task-list"></div>
+        </div>
+      </section>
+
+      <section id="page-analytics" class="page">
+        <div class="stats-grid">
+          <div class="card metric"><span>Focus Score</span><strong id="focusScore">0/100</strong><p>Pomodori, streak, qualità e MVP.</p></div>
+          <div class="card metric"><span>Focus Bank</span><strong id="focusBank">0h</strong><p>Tempo totale investito.</p></div>
+          <div class="card metric"><span>Momentum</span><strong id="momentum">0%</strong><p>Qualità media delle sessioni.</p></div>
+          <div class="card metric"><span>Livello XP <button class="tiny-info" id="xpInfoAnalytics">i</button></span><strong id="levelAnalytics">Lv 1</strong><p id="xpText">0 XP</p><div class="progress-line xp-line"><span id="xpProgressBar"></span></div><p class="muted" id="xpNextText">Prossimo livello</p></div>
+        </div>
+        <div class="card"><div class="card-head"><h3>Heatmap</h3><span class="muted">ultimi 98 giorni</span></div><div id="heatmap" class="heatmap"></div></div>
+        <div class="two-col"><div class="card momentum-card"><div class="card-head"><div><h3>Momentum 2.0</h3><p class="muted">Dati qualità, orari migliori e progetto più fluido.</p></div><button class="tiny-info" id="momentumInfoBtn">i</button></div><div id="qualityMomentum" class="momentum-data-zone"></div></div><div class="card"><h3>Record personali</h3><div id="recordsList"></div></div></div>
+      </section>
+
+      <section id="page-history" class="page">
+        <div class="two-col history-layout">
+          <div class="card">
+            <div class="card-head"><div><h3>Cronologia reale</h3><p class="muted">Sessioni salvate con orario, progetto, task, qualità e note.</p></div><button id="clearHistoryBtn" class="danger">Svuota cronologia</button></div>
+            <div id="historyList" class="history-list"></div>
+          </div>
+          <div class="card">
+            <h3>Session Notes</h3>
+            <p class="muted">Le note che scrivi a fine pomodoro diventano memoria dello studio fatto.</p>
+            <input id="notesSearch" class="notes-search" placeholder="Cerca nelle note...">
+            <div id="notesList" class="notes-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-friends" class="page">
+        <div class="card"><div class="card-head"><h3>Ranking puro</h3><button id="addFriendBtn">Aggiungi amico locale</button></div><div class="tabs"><button class="tab active" data-rank="today">Oggi</button><button class="tab" data-rank="week">Settimana</button><button class="tab" data-rank="month">Mese</button><button class="tab" data-rank="all">All time</button></div><div id="rankingList" class="ranking"></div></div>
+        <div class="card"><h3>Leghe</h3><div id="leagueBox"></div><div id="leagueRules" class="league-rules"></div></div>
+      </section>
+
+      <section id="page-challenges" class="page"><div class="card"><h3>Modalità guerra</h3><p class="muted">Sfide locali da 7 giorni.</p><button class="primary" id="newChallengeBtn">Crea sfida 7 giorni</button></div><div id="challengeList"></div></section>
+      <section id="page-achievements" class="page"><div class="card"><h3>Achievement</h3><div id="achievementGrid" class="achievement-grid"></div></div></section>
+    </main>
+  </div>
+
+
+  <div id="libraryOverlay" class="library-overlay hidden"><button id="exitLibrary">Esci</button><div class="library-time" id="libraryTime">25:00</div><div id="libraryTask">Studia.</div></div>
+
+  <div id="qualityModal" class="modal hidden"><div class="modal-card quality-modal-card"><button class="modal-x" id="qualityX" aria-label="Chiudi">×</button><h3>Com'è andata?</h3><p class="muted">Serve per il Momentum e gli orari migliori.</p><div class="quality-buttons"><button data-quality="distratto">😵 Distratto</button><button data-quality="buona">🙂 Buona</button><button data-quality="deep">🚀 Deep Focus</button></div><textarea id="sessionNote" placeholder="Session notes: cosa hai fatto?"></textarea><div class="timer-controls"><button class="primary" id="saveQualityBtn">Salva sessione</button></div></div></div>
+
+  <div id="correctionModal" class="modal hidden"><div class="modal-card"><button class="modal-x" id="correctionX" aria-label="Chiudi">×</button><h3 id="correctionTitle">Correzione manuale</h3><p class="muted" id="correctionText">Scegli la data della correzione. Non entrerà nel Momentum.</p><div class="form-grid"><input id="correctionDate" type="date"><input id="correctionAmount" type="number" min="1" value="1"></div><div class="timer-controls"><button class="primary" id="correctionSave">Conferma</button></div></div></div>
+  <div id="manualModal" class="modal hidden"><div class="modal-card manual-modal-card"><button class="modal-x" id="manualX" aria-label="Chiudi">×</button><h3>Aggiungi sessione</h3><p class="muted">Aggiunge pomodori manuali a Focus Bank, Heatmap, Progetti e Cronologia. Non entra nel Momentum.</p><div class="form-grid"><select id="manualProject"></select><select id="manualTask"></select><input id="manualDate" type="date"><input id="manualCount" type="number" min="1" value="1"></div><div class="timer-controls"><button id="manualAdd" class="primary">Aggiungi</button></div></div></div>
+  <div id="mvpModal" class="modal hidden">
+    <div class="modal-card wide mvp-modal-card">
+      <button class="modal-x" id="closeMvp" aria-label="Chiudi">×</button>
+      <div class="mvp-modal-head">
+        <div>
+          <h3>Modifica missione</h3>
+          <p class="muted">Modifica la tua missione del giorno. La X annulla le modifiche non salvate.</p>
+        </div>
+        <button class="small-btn mvp-add-small" id="addMvpItem">+ Voce</button>
+      </div>
+      <div id="mvpEditor"></div>
+      <div class="mvp-modal-actions">
+        <button class="primary" id="saveMvpMission">Salva</button>
+      </div>
+    </div>
+  </div>
+  <div id="xpInfoModal" class="modal hidden"><div class="modal-card"><button class="modal-x" id="closeXpInfo" aria-label="Chiudi">×</button><h3>Come si sale di livello</h3><p>1 pomodoro = 25 XP. Deep Focus = +5 XP. Gli achievement danno soddisfazione, ma qui l'XP resta legato allo studio reale.</p><p>Ogni livello richiede più XP: Lv 2 a 100 XP, poi circa +75 XP in più ogni livello.</p></div></div>
+  <div id="streakInfoModal" class="modal hidden"><div class="modal-card"><button class="modal-x" id="closeStreakInfo" aria-label="Chiudi">×</button><h3>🔥 Streak</h3><p>Lo streak conta i giorni consecutivi in cui hai completato almeno un pomodoro. Se oggi non hai ancora studiato e ieri sì, lo streak resta visibile; se salti un giorno intero, torna a <b>No streak</b>.</p><p class="muted">Serve a misurare continuità, non quantità: anche un solo pomodoro salva il ritmo.</p></div></div>
+  <div id="rankInfoModal" class="modal hidden"><div class="modal-card"><button class="modal-x" id="closeRankInfo" aria-label="Chiudi">×</button><h3>🏆 Coppa e ranking</h3><p>La coppa indica la tua posizione nella classifica amici selezionata: oggi, settimana, mese o all time.</p><p class="muted">Il ranking è puro: vince chi ha più focus time. In locale gli amici sono simulati; quando torneremo a Supabase diventeranno amici veri.</p></div></div>
+
+  <div id="momentumInfoModal" class="modal hidden"><div class="modal-card"><button class="modal-x" id="closeMomentumInfo" aria-label="Chiudi">×</button><h3>Momentum 2.0</h3><p>Il Momentum non misura solo quanto studi, ma <b>quando</b> e <b>come</b> rendi meglio.</p><p>Dopo ogni pomodoro scegli una qualità: 🚀 Deep Focus vale 100, 🙂 Buona vale 70, 😵 Distratto vale 35.</p><p class="muted">L’app usa questi dati per trovare gli orari in cui rendi meglio, il progetto più fluido e la distribuzione della tua concentrazione.</p></div></div>
+  <div id="forecastInfoModal" class="modal hidden"><div class="modal-card"><button class="modal-x" id="closeForecastInfo" aria-label="Chiudi">×</button><h3>Focus Forecast</h3><p>Il Forecast guarda le sessioni valutate con il Momentum e stima le fasce orarie in cui hai più probabilità di entrare in Deep Focus.</p><p class="muted">Non è una promessa matematica: è una guida pratica per programmare le task più difficili nei momenti in cui rendi meglio.</p></div></div>
+
+  <div id="confirmModal" class="modal hidden"><div class="modal-card"><button class="modal-x" id="confirmCancel" aria-label="Chiudi">×</button><h3>Conferma azione</h3><p id="confirmText" class="muted">Sei sicuro?</p><div class="timer-controls"><button class="danger" id="confirmYes">Conferma</button></div></div></div>
+  <div id="friendModal" class="modal hidden"><div class="modal-card"><button class="modal-x" id="friendCancel" aria-label="Chiudi">×</button><h3>Aggiungi amico locale</h3><p class="muted">Per ora è un amico simulato locale; con Supabase diventerà reale.</p><input id="friendNameInput" placeholder="Nome amico"><div class="timer-controls"><button class="primary" id="friendSave">Aggiungi</button></div></div></div>
+  <div id="challengeModal" class="modal hidden"><div class="modal-card"><button class="modal-x" id="challengeCancel" aria-label="Chiudi">×</button><h3>Crea sfida 7 giorni</h3><p class="muted">Scegli l’avversario.</p><input id="challengeOpponentInput" placeholder="Contro chi?"><div class="timer-controls"><button class="primary" id="challengeSave">Crea sfida</button></div></div></div>
+  <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+  <script src="app.js"></script>
+
+  <script>
+    window.BLUEFOCUS_VERSION = "33.0.0";
+    window.BLUEFOCUS_CONFIG = window.BLUEFOCUS_CONFIG || {};
+    (async function loadBlueFocusConfig(){
+      try {
+        const res = await fetch("app-config.json", { cache: "no-store" });
+        if (res.ok) window.BLUEFOCUS_CONFIG = await res.json();
+      } catch (err) {
+        window.BLUEFOCUS_CONFIG = { mode: "local", note: "Config non caricata in file locale; funziona quando pubblicata online." };
+      }
+    })();
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+      });
+    }
+  </script>
+
+</body>
+</html>

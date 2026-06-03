@@ -1,0 +1,10 @@
+{
+  "version": "33.0.0",
+  "date": "2026-06-03",
+  "type": "pwa",
+  "notes": [
+    "Prima versione strutturata come app installabile.",
+    "Aggiunti manifest, service worker, icone, app-config e guida deploy.",
+    "Resta compatibile con salvataggio locale tramite localStorage."
+  ]
+}

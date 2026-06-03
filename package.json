@@ -1,0 +1,13 @@
+{
+  "name": "bluefocus-pomodori-studio",
+  "version": "33.0.0",
+  "private": true,
+  "scripts": {
+    "start": "npx serve .",
+    "dev": "npx serve .",
+    "version:bump": "node scripts/bump-version.js"
+  },
+  "devDependencies": {
+    "serve": "^14.2.3"
+  }
+}
