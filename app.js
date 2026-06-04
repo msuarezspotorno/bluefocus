@@ -1,17 +1,31 @@
-const BLUEFOCUS_APP_BUILD = "33.0.0-pwa";
+const BLUEFOCUS_APP_BUILD = "37.0.0-persistent-memory-backup";
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const KEY = 'pomodoriStudioLocalV11'; // stesso storage: aggiorna la tua app senza perdere dati
+const KEY = 'pomodoriStudioLocalV11'; // NON cambiare: mantiene la memoria tra aggiornamenti
 const localDateKey = (d=new Date()) => { const y=d.getFullYear(); const m=String(d.getMonth()+1).padStart(2,'0'); const day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; };
 const todayKey = () => localDateKey();
 const minToText = m => `${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`;
 const formatDateIt = d => { if(!d) return ''; const x = d instanceof Date ? d : new Date(String(d).includes('T') ? d : String(d)+'T00:00:00'); return Number.isNaN(x.getTime()) ? String(d) : x.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'}); };
+const friendlyDateIt = d => {
+  if(!d) return '';
+  const x = d instanceof Date ? d : new Date(String(d).includes('T') ? d : String(d)+'T00:00:00');
+  if(Number.isNaN(x.getTime())) return String(d);
+  const base = new Date(todayKey()+'T00:00:00');
+  const day = new Date(localDateKey(x)+'T00:00:00');
+  const diff = Math.round((day-base)/86400000);
+  if(diff===0) return 'oggi';
+  if(diff===1) return 'domani';
+  if(diff===2) return 'dopodomani';
+  return formatDateIt(x);
+};
 const formatDateTimeIt = d => `${formatDateIt(d)} ${d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}`;
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 
 const defaultState = {
   dailyGoal: 8,
   autoStartNext:false,
+  customPresets: [],
+  selectedPreset: '25',
   mvpItems: [
     {id: uid(), type:'focus', text:'3h focus', done:false},
     {id: uid(), type:'task', text:'Terminare task principale', done:false},
@@ -29,7 +43,7 @@ const defaultState = {
   ],
   sessions: [],
   corrections: [],
-  timer:{phase:'focus', isRunning:false, startedAt:null, remaining:25*60, focusMinutes:25, breakMinutes:5, longBreakMinutes:15, pomodoroRound:0},
+  timer:{phase:'focus', mode:'timer', isRunning:false, startedAt:null, remaining:25*60, elapsed:0, stopwatchPomodorosCounted:0, focusMinutes:25, breakMinutes:5, longBreakMinutes:15, pomodoroRound:0},
   selectedRank:'week', selectedQuality:'buona',
   friends:[
     {name:'Albi', today:210, week:1560, month:4700, all:18000},
@@ -42,9 +56,16 @@ let state = load();
 let interval;
 
 function load(){
-  const raw = localStorage.getItem(KEY);
+  let raw = localStorage.getItem(KEY);
+  if(!raw) raw = localStorage.getItem(KEY + '_backup');
   if(!raw) return structuredClone(defaultState);
-  const s = JSON.parse(raw);
+  let s;
+  try { s = JSON.parse(raw); }
+  catch(err){
+    const backup = localStorage.getItem(KEY + '_backup');
+    if(backup){ try { s = JSON.parse(backup); } catch(e){} }
+    if(!s) return structuredClone(defaultState);
+  }
   // migrations from older local versions
   s.projects = (s.projects || s.exams || defaultState.projects).map(p => ({manualDone:0, ...p}));
   s.activeProjectId = s.activeProjectId || s.projects?.[0]?.id || null;
@@ -59,12 +80,51 @@ function load(){
   s.corrections = s.corrections || [];
   s.tasks = (s.tasks || []).map(t => ({...t, projectId:t.projectId || t.examId || t.subject || s.activeProjectId}));
   s.timer = {...defaultState.timer, ...(s.timer || {})};
+  s.timer.mode = s.timer.mode || 'timer';
+  s.timer.elapsed = s.timer.elapsed || 0;
+  s.timer.stopwatchPomodorosCounted = s.timer.stopwatchPomodorosCounted || 0;
   s.friends = s.friends || defaultState.friends;
   s.challenges = s.challenges || [];
   s.autoStartNext = s.autoStartNext ?? false;
+  s.customPresets = Array.isArray(s.customPresets) ? s.customPresets : [];
+  s.selectedPreset = s.selectedPreset || '25';
   return s;
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+function save(){
+  const payload = JSON.stringify(state);
+  localStorage.setItem(KEY, payload);
+  localStorage.setItem(KEY + '_backup', payload);
+  localStorage.setItem(KEY + '_backupAt', new Date().toISOString());
+}
+
+function exportAppData(){
+  const payload = { app:'BlueFocus', build:BLUEFOCUS_APP_BUILD, storageKey:KEY, exportedAt:new Date().toISOString(), state };
+  const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `bluefocus-backup-${todayKey()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  showToast('Backup scaricato.');
+}
+function importAppData(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(reader.result);
+      const importedState = parsed.state || parsed;
+      if(!importedState || typeof importedState !== 'object') throw new Error('Backup non valido');
+      state = importedState;
+      save();
+      render();
+      showToast('Memoria importata.');
+    }catch(err){ showToast('File backup non valido.', 'error'); }
+  };
+  reader.readAsText(file);
+}
 function activeProject(){ return state.projects.find(p=>p.id===state.activeProjectId); }
 function activeTask(){ return state.tasks.find(t=>t.id===state.activeTaskId); }
 function projectName(id){ return state.projects.find(p=>p.id===id)?.name || 'Senza progetto'; }
@@ -152,15 +212,18 @@ function renderNextSteps(targetId){
   el.innerHTML=steps.map((t,i)=>`<div class="next-step ${i===0?'current':''}"><span>${i===0?'Adesso':'Poi'}</span><b>${t.title}</b><small>${projectName(t.projectId)} · ${Math.max(0,(t.estimated||0)-(t.done||0))} pomodori rimasti</small></div>`).join('');
 }
 function todayRemainingMinutes(){
+  // Forecast giornaliero = obiettivo pomodori rimasti x 25 minuti di focus puro.
+  // I preset del timer/cronometro non devono cambiare l'orario di fine della giornata.
   const remaining=Math.max(0,state.dailyGoal-todayPomodoros());
-  if(!remaining) return 0;
-  return remaining*state.timer.focusMinutes + Math.max(0,remaining-1)*state.timer.breakMinutes + Math.floor(remaining/4)*state.timer.longBreakMinutes;
+  return remaining*25;
 }
 function todayEndTimeText(){
   const mins=todayRemainingMinutes();
   if(!mins) return 'Completato';
   const end=new Date(Date.now()+mins*60000);
-  return `${formatDateIt(end)} · ${end.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}`;
+  const time=end.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+  const label = friendlyDateIt(end);
+  return label==='oggi' ? time : `${label} · ${time}`;
 }
 function bestProjectByMomentum(){
   const buckets={};
@@ -173,18 +236,18 @@ function bestProjectByMomentum(){
 }
 function renderToday(){
   const done=todayPomodoros(), goal=state.dailyGoal, pct=Math.min(100,done/Math.max(1,goal)*100);
-  const project=activeProject(), task=activeTask();
   const set=(id,val)=>{ const el=$('#'+id); if(el) el.textContent=val; };
   set('todayPageDone',done); set('todayPageGoal',goal); const bar=$('#todayPageGoalBar'); if(bar) bar.style.width=pct+'%';
-  set('todayActiveProject', project?.name || 'Nessun progetto');
-  set('todayActiveTask', task?.title || 'Studio libero');
   set('todayMomentum', momentumScore()+'%');
   set('todayEndTime', todayEndTimeText());
   set('todayTimeRemaining', minToText(todayRemainingMinutes()));
   set('todayFocusScore', focusScore()+'/100');
-  renderNextSteps('todayNextSteps'); renderNextSteps('focusNextSteps');
-  const best=bestHourBuckets()[0]; const advice=$('#todayForecastAdvice');
-  if(advice){ advice.innerHTML = best ? `<div class="advice-main"><b>${best.label}</b><span>Probabilità Deep Focus: ${best.score}%</span></div><p>Consigliato per: <b>${bestProjectByMomentum()}</b></p>` : '<p class="muted">Valuta qualche pomodoro: qui apparirà il consiglio più utile della giornata.</p>'; }
+  set('focusEndTime', todayEndTimeText());
+  set('focusTimeRemaining', minToText(todayRemainingMinutes()));
+
+  const best=bestHourBuckets()[0];
+  const html = best ? `<div class="advice-main"><b>${best.label}</b><span>Probabilità Deep Focus: ${best.score}%</span></div><p>Consigliato per: <b>${bestProjectByMomentum()}</b></p>` : '<p class="muted">Valuta qualche pomodoro: qui apparirà il consiglio più utile della giornata.</p>';
+  ['todayForecastAdvice','focusForecastAdvice'].forEach(id=>{ const advice=$('#'+id); if(advice) advice.innerHTML = html; });
 }
 function projectTimeline(projectId){
   const items=state.sessions.filter(s=>s.projectId===projectId).slice(-12).reverse();
@@ -233,19 +296,16 @@ function bestHourBuckets(){
 
 
 function renderTimer(){
-  const t=state.timer, task=activeTask(), project=activeProject();
-  $('#timeLeft').textContent = `${String(Math.floor(t.remaining/60)).padStart(2,'0')}:${String(t.remaining%60).padStart(2,'0')}`;
+  const t=state.timer, task=activeTask();
+  const displaySeconds = t.mode==='stopwatch' ? (t.elapsed||0) : t.remaining;
+  $('#timeLeft').textContent = `${String(Math.floor(displaySeconds/60)).padStart(2,'0')}:${String(displaySeconds%60).padStart(2,'0')}`;
   $('#libraryTime').textContent = $('#timeLeft').textContent;
-  $('#phaseLabel').textContent = t.phase==='focus'?'FOCUS':t.phase==='long'?'PAUSA LUNGA':'PAUSA';
-  $('#activeTaskLabel').textContent = task?.title || 'Studio libero';
-  $('#activeSubjectLabel').textContent = project?.name || 'Scegli progetto e task';
-  $('#homeProject').textContent = project?.name || 'Nessun progetto';
-  $('#homeTask').textContent = task?.title || 'Studio libero';
-  $('#libraryTask').textContent = task?.title || 'Studia.';
+  $('#phaseLabel').textContent = t.mode==='stopwatch'?'CRONOMETRO':(t.phase==='focus'?'FOCUS':t.phase==='long'?'PAUSA LUNGA':'PAUSA');
+  const libTask=$('#libraryTask'); if(libTask) libTask.textContent = '';
   $('#startPauseBtn').textContent = t.isRunning ? 'Pausa' : 'Start';
   const autoToggle=$('#autoStartToggle'); if(autoToggle) autoToggle.checked=!!state.autoStartNext;
   const total=(t.phase==='focus'?t.focusMinutes:t.phase==='long'?t.longBreakMinutes:t.breakMinutes)*60;
-  const pct = total ? 1 - t.remaining/total : 0;
+  const pct = t.mode==='stopwatch' ? ((t.elapsed||0)%1500)/1500 : (total ? 1 - t.remaining/total : 0);
   $('#ringProgress').style.strokeDashoffset = 603*(1-pct);
 }
 function startPause(){
@@ -254,8 +314,8 @@ function startPause(){
   else{ t.isRunning=true; t.startedAt=Date.now(); }
   save(); renderTimer();
 }
-function resetTimer(){ state.timer.isRunning=false; state.timer.startedAt=null; state.timer.phase='focus'; state.timer.remaining=state.timer.focusMinutes*60; save(); render(); }
-function skipTimer(){ if(state.timer.phase==='focus') openAppModal('qualityModal'); else advancePhase(); }
+function resetTimer(){ state.timer.isRunning=false; state.timer.startedAt=null; state.timer.phase='focus'; state.timer.remaining=state.timer.focusMinutes*60; state.timer.elapsed=0; state.timer.stopwatchPomodorosCounted=0; save(); render(); }
+function skipTimer(){ if(state.timer.mode==='stopwatch'){ state.timer.isRunning=false; state.timer.startedAt=null; save(); render(); return; } if(state.timer.phase==='focus') openAppModal('qualityModal'); else advancePhase(); }
 function softSkipTimer(){
   const t=state.timer;
   t.isRunning=false;
@@ -272,8 +332,56 @@ function softSkipTimer(){
   render();
   showToast('Step saltato senza salvare.');
 }
-function setPreset(){ const v=$('#presetSelect').value; if(v==='25'){state.timer.focusMinutes=25;state.timer.breakMinutes=5;state.timer.longBreakMinutes=15}else if(v==='50'){state.timer.focusMinutes=50;state.timer.breakMinutes=10;state.timer.longBreakMinutes=30}else{state.timer.focusMinutes=+$('#focusMinutes').value;state.timer.breakMinutes=+$('#breakMinutes').value;state.timer.longBreakMinutes=Math.max(15,Math.round(state.timer.focusMinutes*.6));} state.timer.remaining=state.timer.focusMinutes*60; save(); render(); }
-function syncTimer(){ const t=state.timer; if(!t.isRunning || !t.startedAt) return; const elapsed=Math.floor((Date.now()-t.startedAt)/1000); t.remaining=Math.max(0,t.remaining-elapsed); t.startedAt=Date.now(); if(t.remaining<=0){ t.isRunning=false; t.startedAt=null; if(t.phase==='focus') openAppModal('qualityModal'); else advancePhase(); } save(); renderTimer(); }
+
+function builtInPresets(){ return [
+  {id:'25', name:'25/5', focus:25, brk:5, mode:'timer'},
+  {id:'50', name:'50/10', focus:50, brk:10, mode:'timer'},
+  {id:'stopwatch', name:'Cronometro', focus:25, brk:0, mode:'stopwatch'},
+  {id:'new-custom', name:'+ Nuovo custom', focus:25, brk:5, mode:'timer'}
+]; }
+function allPresets(){ return [...builtInPresets().filter(p=>p.id!=='new-custom'), ...(state.customPresets||[]), builtInPresets().find(p=>p.id==='new-custom')]; }
+function renderPresetOptions(){
+  const sel=$('#presetSelect'); if(!sel) return;
+  const current=state.selectedPreset || '25';
+  sel.innerHTML = allPresets().map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  sel.value = allPresets().some(p=>p.id===current) ? current : '25';
+  const del=$('#deletePresetBtn'); if(del) del.classList.toggle('hidden', !sel.value.startsWith('custom-'));
+}
+function applyPresetObject(p){
+  const t=state.timer;
+  t.mode = p.mode==='stopwatch' ? 'stopwatch' : 'timer';
+  t.focusMinutes = Number(p.focus)||25;
+  t.breakMinutes = Number(p.brk)||0;
+  t.longBreakMinutes = Math.max(15, Math.round(t.focusMinutes*.6));
+  t.isRunning=false; t.startedAt=null; t.remaining=t.focusMinutes*60; t.elapsed=0; t.stopwatchPomodorosCounted=0;
+}
+function setPreset(){
+  const sel=$('#presetSelect'); if(!sel) return;
+  const v=sel.value;
+  const editor=$('#customPresetEditor');
+  if(v==='new-custom'){
+    if(editor) editor.classList.remove('hidden');
+    state.timer.isRunning=false; state.timer.startedAt=null; save(); renderTimer(); return;
+  }
+  if(editor) editor.classList.add('hidden');
+  const p=allPresets().find(x=>x.id===v) || allPresets()[0];
+  state.selectedPreset=p.id; applyPresetObject(p); save(); render();
+}
+function saveCustomPreset(){
+  const name=($('#customPresetName')?.value||'Custom').trim() || 'Custom';
+  const focus=Math.max(1, Number($('#customFocusMinutes')?.value)||25);
+  const brk=Math.max(0, Number($('#customBreakMinutes')?.value)||5);
+  const preset={id:'custom-'+uid(), name:`${name} · ${focus}/${brk}`, focus, brk, mode:'timer'};
+  state.customPresets = [...(state.customPresets||[]), preset];
+  state.selectedPreset=preset.id; applyPresetObject(preset); save(); render(); showToast('Preset custom salvato.');
+}
+function deleteSelectedPreset(){
+  const id=$('#presetSelect')?.value; if(!id || !id.startsWith('custom-')) return;
+  state.customPresets=(state.customPresets||[]).filter(p=>p.id!==id);
+  state.selectedPreset='25'; applyPresetObject(allPresets().find(p=>p.id==='25')); save(); render(); showToast('Preset eliminato.');
+}
+
+function syncTimer(){ const t=state.timer; if(!t.isRunning || !t.startedAt) return; const elapsed=Math.floor((Date.now()-t.startedAt)/1000); t.startedAt=Date.now(); if(t.mode==='stopwatch'){ t.elapsed=(t.elapsed||0)+elapsed; const shouldHave=Math.floor(t.elapsed/1500); const counted=t.stopwatchPomodorosCounted||0; if(shouldHave>counted){ for(let i=counted;i<shouldHave;i++) saveCompletedSession('buona','cronometro',25,state.activeProjectId,state.activeTaskId,true); t.stopwatchPomodorosCounted=shouldHave; showToast(`Cronometro: ${shouldHave} pomodoro${shouldHave===1?'':'i'} contati.`); } save(); renderTimer(); renderDaily(); renderToday(); renderAnalytics(); return; } t.remaining=Math.max(0,t.remaining-elapsed); if(t.remaining<=0){ t.isRunning=false; t.startedAt=null; if(t.phase==='focus') openAppModal('qualityModal'); else advancePhase(); } save(); renderTimer(); }
 function advancePhase(){ const t=state.timer; if(t.phase==='focus'){ t.pomodoroRound=(t.pomodoroRound||0)+1; t.phase=t.pomodoroRound%4===0?'long':'break'; t.remaining=(t.phase==='long'?t.longBreakMinutes:t.breakMinutes)*60; } else { t.phase='focus'; t.remaining=t.focusMinutes*60; } if(state.autoStartNext){ t.isRunning=true; t.startedAt=Date.now(); } else { t.isRunning=false; t.startedAt=null; } save(); render(); }
 function saveCompletedSession(quality=state.selectedQuality, note=$('#sessionNote')?.value || '', minutes=state.timer.focusMinutes, projectId=state.activeProjectId, taskId=state.activeTaskId, momentum=true){
   const now=new Date();
@@ -430,7 +538,18 @@ function renderManualOptions(){
   $('#manualTask').innerHTML = `<option value="">Nessuna task</option>` + state.tasks.filter(t=>t.projectId===pid).map(t=>`<option value="${t.id}" ${t.id===state.activeTaskId?'selected':''}>${t.title}</option>`).join('');
   const d=$('#manualDate'); if(d && !d.value) d.value=todayKey();
 }
+function renderProjectCreate(){
+  const card=$('#projectCreateCard');
+  const form=$('#projectForm');
+  const btn=$('#showProjectFormBtn');
+  if(!card || !form || !btn) return;
+  const open = card.classList.contains('open');
+  form.classList.toggle('hidden', !open);
+  btn.textContent = open ? 'Annulla' : '+ Aggiungi progetto';
+}
+
 function renderProjects(){
+  renderProjectCreate();
   const projectSelect = $('#taskProject');
   if(projectSelect) projectSelect.innerHTML = state.projects.map(p=>`<option value="${p.id}" ${p.id===state.activeProjectId?'selected':''}>${p.name}</option>`).join('');
   const ap=activeProject();
@@ -448,13 +567,13 @@ function renderProjects(){
     const open = state.openProjectTasksId===p.id;
     const isActive = p.id===state.activeProjectId;
     const activeBadge = isActive ? '<span class="active-badge">Attivo</span>' : '';
-    const deadlineText = p.date ? `${days>=0?days+' giorni rimasti':'scaduto'} · ${formatDateIt(p.date)}` : 'Nessuna deadline';
+    const deadlineText = p.date ? friendlyDateIt(p.date) : 'Nessuna deadline';
     return `<article class="project-card clean-project compact-project-card project-list-card ${isActive?'selected-project':''} ${open?'open-project-card':''}" id="project-${p.id}">
       <div class="project-topline">
         <div class="project-title-block">
           <p class="eyebrow">Progetto</p>
           <h3>${p.name} ${activeBadge}</h3>
-          <div class="project-chip-row"><span>${tasks.length} task</span><span>${deadlineText}</span><span>${done}/${total} pomodori</span></div>
+          <div class="project-chip-row"><span>${tasks.length} task</span><span>${deadlineText}</span></div>
         </div>
         <button class="project-open-btn ${open?'':'primary'}" data-open-project="${p.id}">${open?'Chiudi':'Tasks'}</button>
       </div>
@@ -475,7 +594,7 @@ function renderProjects(){
       const openTasks = state.tasks.filter(t=>t.projectId===openProject.id);
       detailHost.innerHTML = renderProjectTaskSection(openProject, openTasks);
     } else {
-      detailHost.innerHTML = `<div class="card project-empty-detail"><h3>Apri un progetto</h3><p class="muted">Clicca “Tasks” su un progetto: qui compariranno dashboard e task in modo ordinato.</p></div>`;
+      detailHost.innerHTML = ``;
     }
   }
 
@@ -512,23 +631,23 @@ function renderProjectTaskSection(project,tasks){
   const pct=Math.min(100,Math.round(done/total*100));
   return `<section class="inline-task-zone clean-task-zone project-detail-panel" id="project-detail-${project.id}">
     <div class="task-zone-head clean-task-head">
-      <div><p class="eyebrow">Dashboard progetto</p><h4>${project.name}</h4><p class="muted">Panoramica pulita prima delle task.</p></div><span class="project-status-pill">${projectStatusText(project)}</span>
+      <div><p class="eyebrow">Dashboard progetto</p><h4>${project.name}</h4></div>
     </div>
     <div class="project-dashboard-grid">
-      <div><span>Avanzamento</span><b>${done}/${total}</b><small>${pct}% completato</small></div>
-      <div><span>Tempo investito</span><b>${minToText(projectMinutes(project.id))}</b><small>focus reale salvato</small></div>
-      <div><span>Task completate</span><b>${tc.done}/${tc.total}</b><small>${tc.total?Math.round(tc.done/tc.total*100):0}% task</small></div>
-      <div><span>Stato piano</span><b>${project.date?formatDateIt(project.date):'Nessuna deadline'}</b><small>deadline progetto</small></div>
+      <div><span>Avanzamento</span><b>${done}/${total}</b></div>
+      <div><span>Focus reale salvato</span><b>${minToText(projectMinutes(project.id))}</b></div>
+      <div><span>Task completate</span><b>${tc.done}/${tc.total}</b></div>
+      <div><span>Deadline progetto</span><b>${project.date?friendlyDateIt(project.date):'Nessuna deadline'}</b></div>
     </div>
     <div class="progress-line project-dashboard-bar"><span style="width:${pct}%"></span></div>
     <div class="project-timeline"><h4>Timeline progetto</h4>${projectTimeline(project.id)}</div>
     <div class="task-zone-head clean-task-head tasks-subhead">
-      <div><p class="eyebrow">Tasks</p><h4>Lista task</h4><p class="muted">Attiva, correggi o crea task solo qui.</p></div>
+      <div><p class="eyebrow">Tasks</p><h4>Lista task</h4></div>
     </div>
     <div class="inline-task-list clean-task-list">${list}</div>
     <details class="add-task-details">
       <summary>+ Nuova task</summary>
-      <div class="inline-task-form clean-task-form"><input data-task-title="${project.id}" placeholder="Titolo task"><input data-task-est="${project.id}" type="number" min="1" value="4"><select data-task-priority="${project.id}"><option>Alta</option><option>Media</option><option>Bassa</option></select><input data-task-deadline="${project.id}" type="date"><input data-task-notes="${project.id}" placeholder="Note opzionali"><button class="primary" data-inline-add-task="${project.id}">Aggiungi</button></div>
+      <div class="inline-task-form clean-task-form"><input data-task-title="${project.id}" placeholder="Titolo task"><input data-task-est="${project.id}" type="number" min="1" value="4" aria-label="Pomodori stimati"><select data-task-priority="${project.id}" aria-label="Priorità task"><option>Alta - urgente/importante</option><option>Media - importante ma gestibile</option><option>Bassa - quando resta tempo</option></select><input data-task-deadline="${project.id}" type="date" aria-label="Deadline task" title="Deadline task"><input data-task-notes="${project.id}" placeholder="Note opzionali"><button class="primary" data-inline-add-task="${project.id}">Aggiungi</button></div>
     </details>
   </section>`;
 }
@@ -636,13 +755,19 @@ function renderRanking(){
 }
 function renderChallenges(){ $('#challengeList').innerHTML = state.challenges.map(c=>`<div class="challenge-card"><div class="card-head"><h3>${c.name}</h3><button class="danger" data-delete-challenge="${c.id}">Elimina sfida</button></div><div class="friend-row"><span>Tu</span><div class="progress-line"><span style="width:${Math.min(100,totalMinutes(isThisWeek)/Math.max(1,c.opponentMin)*100)}%"></span></div><b>${minToText(totalMinutes(isThisWeek))}</b></div><div class="friend-row"><span>${c.opponent}</span><div class="progress-line"><span style="width:100%"></span></div><b>${minToText(c.opponentMin)}</b></div></div>`).join('') || '<div class="card">Nessuna sfida attiva. Puoi crearne una quando vuoi.</div>'; $$('[data-delete-challenge]').forEach(b=>b.onclick=()=>{state.challenges=state.challenges.filter(c=>c.id!==b.dataset.deleteChallenge); save(); render();}); }
 function renderAchievements(){ const ach=[['Primo pomodoro',totalPomodoros()>=1],['10 ore focus',totalMinutes()>=600],['100 pomodori',totalPomodoros()>=100],['7 giorni consecutivi',streak()>=7],['Sessione deep focus',state.sessions.some(s=>s.quality==='deep')],['Obiettivo giornaliero',todayPomodoros()>=state.dailyGoal],['Top 3 settimanale',Number($('#rankTop')?.textContent||99)<=3],['Livello 10',level()>=10]]; const unlocked=ach.filter(([,u])=>u); $('#achievementGrid').innerHTML=`<div class="achievement-summary"><b>${unlocked.length} achievement sbloccati</b><span>${ach.length-unlocked.length} nascosti finché non li ottieni.</span></div>` + (unlocked.length?unlocked.map(([n])=>`<div class="achievement unlocked"><h3>🏅 ${n}</h3><p class="muted">Sbloccato</p></div>`).join(''):'<div class="forecast-empty">Completa il primo pomodoro per sbloccare il primo achievement.</div>'); }
-function render(){ renderTimer(); renderDaily(); renderTasks(); renderAnalytics(); renderToday(); renderRanking(); renderChallenges(); }
-function showPage(p){ $$('.page').forEach(x=>x.classList.remove('active')); $('#page-'+p).classList.add('active'); $$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===p)); $('#pageTitle').textContent=p==='today'?'Oggi':p==='projects'?'Progetti':p==='history'?'Cronologia':p[0].toUpperCase()+p.slice(1); render(); }
+function render(){ renderPresetOptions(); renderTimer(); renderDaily(); renderTasks(); renderAnalytics(); renderToday(); renderRanking(); renderChallenges(); }
+function showPage(p){ if(p==='today') p='focus'; $$('.page').forEach(x=>x.classList.remove('active')); $('#page-'+p).classList.add('active'); $$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===p)); $('#pageTitle').textContent=p==='projects'?'Progetti':p==='history'?'Cronologia':p[0].toUpperCase()+p.slice(1); render(); }
 
-$('#startPauseBtn').onclick=startPause; $('#resetBtn').onclick=resetTimer; $('#skipBtn').onclick=skipTimer; const softSkipBtn=$('#softSkipBtn'); if(softSkipBtn) softSkipBtn.onclick=softSkipTimer; $('#presetSelect').onchange=setPreset; $('#focusMinutes').onchange=()=>{$('#presetSelect').value='custom';setPreset()}; $('#breakMinutes').onchange=()=>{$('#presetSelect').value='custom';setPreset()}; const autoStartToggle=$('#autoStartToggle'); if(autoStartToggle) autoStartToggle.onchange=()=>{state.autoStartNext=autoStartToggle.checked; save(); renderTimer();};
+$('#startPauseBtn').onclick=startPause; $('#resetBtn').onclick=resetTimer; $('#skipBtn').onclick=skipTimer; const softSkipBtn=$('#softSkipBtn'); if(softSkipBtn) softSkipBtn.onclick=softSkipTimer; $('#presetSelect').onchange=setPreset; const saveCustomPresetBtn=$('#saveCustomPresetBtn'); if(saveCustomPresetBtn) saveCustomPresetBtn.onclick=saveCustomPreset; const deletePresetBtn=$('#deletePresetBtn'); if(deletePresetBtn) deletePresetBtn.onclick=deleteSelectedPreset; const autoStartToggle=$('#autoStartToggle'); if(autoStartToggle) autoStartToggle.onchange=()=>{state.autoStartNext=autoStartToggle.checked; save(); renderTimer();};
 $('#libraryBtn').onclick=()=>{ document.body.classList.add('library-mode'); $('#libraryOverlay').classList.remove('hidden'); }; $('#exitLibrary').onclick=()=>{ $('#libraryOverlay').classList.add('hidden'); document.body.classList.remove('library-mode'); };
 $$('.nav-item').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
-$('#goalUp').onclick=()=>{state.dailyGoal++; save(); renderDaily();}; $('#goalDown').onclick=()=>{state.dailyGoal=Math.max(1,state.dailyGoal-1); save(); renderDaily();};
+function updateDailyGoalLive(delta){
+  state.dailyGoal=Math.max(1,state.dailyGoal+delta);
+  save();
+  renderDaily();
+  renderToday();
+}
+$('#goalUp').onclick=()=>updateDailyGoalLive(1); $('#goalDown').onclick=()=>updateDailyGoalLive(-1); const showProjectFormBtn=$('#showProjectFormBtn'); if(showProjectFormBtn) showProjectFormBtn.onclick=()=>{ $('#projectCreateCard')?.classList.toggle('open'); renderProjectCreate(); };
 $('#manageMvpBtn').onclick=openMvpEditor; $('#closeMvp').onclick=closeMvpEditor; $('#addMvpItem').onclick=()=>{ if(!mvpDraft) mvpDraft=cloneMvpItems(state.mvpItems); mvpDraft.push({id:uid(),type:'custom',text:'Nuova voce',done:false}); renderMvpEditor(); }; const saveMvpMission=$('#saveMvpMission'); if(saveMvpMission) saveMvpMission.onclick=saveMvpEditor; const mvpModal=$('#mvpModal'); if(mvpModal) mvpModal.addEventListener('click', e=>{ if(e.target.id==='mvpModal') closeMvpEditor(); });
 const correctionCancel=$('#correctionCancel'); if(correctionCancel) correctionCancel.onclick=()=>closeAppModal('correctionModal'); const correctionX=$('#correctionX'); if(correctionX) correctionX.onclick=()=>closeAppModal('correctionModal');
 const correctionSave=$('#correctionSave'); if(correctionSave) correctionSave.onclick=()=>{ if(!pendingCorrection) return closeAppModal('correctionModal'); const amount=Math.max(1, Number($('#correctionAmount').value)||1); applyCorrection({projectId:pendingCorrection.projectId, taskId:pendingCorrection.taskId, units:pendingCorrection.direction*amount, date:$('#correctionDate').value||todayKey()}); pendingCorrection=null; closeAppModal('correctionModal'); render(); };
@@ -655,7 +780,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeTopModal(); 
 
 function manualPayload(){ return {count:Math.max(1, Number($('#manualCount').value)||1), projectId:$('#manualProject').value, taskId:$('#manualTask').value||null, date:$('#manualDate').value||todayKey()}; }
 $('#manualAdd').onclick=(e)=>{ e.preventDefault(); const p=manualPayload(); addManualSessions(p.count,p.projectId,p.taskId,p.date); closeManualModal(); render(); };
-$('#projectForm').onsubmit=e=>{e.preventDefault(); const id=uid(); state.projects.push({id,name:$('#projectName').value,date:$('#projectDate').value,totalPomodoros:+$('#projectPomodoros').value,manualDone:0}); state.activeProjectId=id; e.target.reset(); save(); render();};
+$('#projectForm').onsubmit=e=>{e.preventDefault(); const id=uid(); state.projects.push({id,name:$('#projectName').value,date:$('#projectDate').value,totalPomodoros:+$('#projectPomodoros').value,manualDone:0}); state.activeProjectId=id; e.target.reset(); $('#projectCreateCard')?.classList.remove('open'); save(); render();};
 $('#taskForm').onsubmit=e=>{e.preventDefault(); const pid=$('#taskProject').value||state.activeProjectId; const id=uid(); state.tasks.push({id,title:$('#taskTitle').value,projectId:pid,estimated:+$('#taskPomodoros').value,done:0,priority:$('#taskPriority').value,deadline:$('#taskDeadline').value,notes:$('#taskNotes').value,status:'da fare'}); state.activeProjectId=pid; state.openProjectTasksId=pid; state.activeTaskId=id; e.target.reset(); save(); render();};
 $$('.quality-buttons button').forEach(b=>b.onclick=()=>{state.selectedQuality=b.dataset.quality; $$('.quality-buttons button').forEach(x=>x.classList.remove('primary')); b.classList.add('primary');});
 function closeQualityModal(){ closeAppModal('qualityModal'); $('#sessionNote').value=''; }
@@ -709,6 +834,9 @@ function toggleMenu(){
 }
 if(hamburger) hamburger.onclick=toggleMenu;
 if(backdrop) backdrop.onclick=closeMenu;
+const exportDataBtn=$('#exportDataBtn'); if(exportDataBtn) exportDataBtn.onclick=exportAppData;
+const importDataBtn=$('#importDataBtn'); if(importDataBtn) importDataBtn.onclick=()=>$('#importDataFile')?.click();
+const importDataFile=$('#importDataFile'); if(importDataFile) importDataFile.onchange=e=>{ importAppData(e.target.files?.[0]); e.target.value=''; };
 $$('.nav-item').forEach(b=>b.addEventListener('click',()=>{ if(isMobileMenu()) closeMenu(); }));
 window.addEventListener('resize',()=>{ if(!isMobileMenu()) closeMenu(); });
 $('#todayLabel').textContent=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
